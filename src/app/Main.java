@@ -20,6 +20,8 @@ public class Main{
 
          Student student = new Student (name, course, age);
          dao.addStudent(student);
+         dao.getAllStudents();
+
          sc.close();
     }
 }
