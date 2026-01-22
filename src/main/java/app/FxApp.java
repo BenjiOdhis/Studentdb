@@ -10,6 +10,10 @@ import javafx.collections.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
+import javafx.stage.FileChooser;
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 
 
 
@@ -19,6 +23,8 @@ public class FxApp extends Application {
 
     @Override
     public void start(Stage stage) {
+
+        
 
         // Title
         Label title = new Label("Student Registry System");
@@ -41,12 +47,22 @@ public class FxApp extends Application {
         Label status = new Label();
         status.setStyle("-fx-text-fill: #333;");
 
+        Label countLabel = new Label();
+countLabel.setStyle("-fx-text-fill: #555;");
+
+
         TextField searchField = new TextField();
 searchField.setPromptText("Search by name or course...");
+
+Button clearBtn = new Button("Clear");
+clearBtn.setOnAction(ev -> searchField.clear());
+
 
 
 
                // Button
+               Button exportBtn = new Button("Export CSV");
+
         Button addBtn = new Button("Add Student");
         addBtn.setDefaultButton(true);
         addBtn.setStyle("-fx-font-weight: bold;");
@@ -75,6 +91,7 @@ ageCol.setCellValueFactory(new PropertyValueFactory<>("age"));
 table.getColumns().addAll(idCol, nameCol, courseCol, ageCol);
 
 table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+  
  
 
 
@@ -85,6 +102,12 @@ ObservableList<StudentRow> masterData =
 FilteredList<StudentRow> filteredData =
         new FilteredList<>(masterData, p -> true);
 
+            Runnable updateCount = () -> {
+    int total = masterData.size();
+    int shown = table.getItems().size(); // respects filter + sort
+    countLabel.setText("Showing " + shown + " of " + total + " students");
+};
+
 searchField.textProperty().addListener((obs, oldVal, newVal) -> {
     String filter = newVal.toLowerCase().trim();
 
@@ -94,15 +117,60 @@ searchField.textProperty().addListener((obs, oldVal, newVal) -> {
         return student.getName().toLowerCase().contains(filter)
             || student.getCourse().toLowerCase().contains(filter);
     });
+    updateCount.run();
+
 });
 
+HBox searchBar = new HBox(10, searchField, clearBtn);
 searchField.setMaxWidth(Double.MAX_VALUE);
+HBox.setHgrow(searchField, Priority.ALWAYS);
+
 
 
 SortedList<StudentRow> sortedData = new SortedList<>(filteredData);
 sortedData.comparatorProperty().bind(table.comparatorProperty());
 
 table.setItems(sortedData);
+updateCount.run();
+
+exportBtn.setOnAction(evExport -> {
+
+    FileChooser fc = new FileChooser();
+    fc.setTitle("Save CSV");
+    fc.getExtensionFilters().add(
+            new FileChooser.ExtensionFilter("CSV files (*.csv)", "*.csv")
+    );
+    fc.setInitialFileName("students.csv");
+
+    File file = fc.showSaveDialog(stage);
+    if (file == null) return;
+
+    try (PrintWriter out = new PrintWriter(file, StandardCharsets.UTF_8)) {
+
+        // Header row
+        out.println("ID,Name,Course,Age");
+
+        // Export exactly what is visible (filtered + sorted)
+        for (StudentRow s : table.getItems()) {
+            out.println(
+                    s.getId() + "," +
+                    csvSafe(s.getName()) + "," +
+                    csvSafe(s.getCourse()) + "," +
+                    s.getAge()
+            );
+        }
+
+        status.setStyle("-fx-text-fill: #0a7a0a;");
+        status.setText("✅ Exported " + table.getItems().size() + " record(s) to CSV.");
+
+    } catch (Exception ex) {
+        status.setStyle("-fx-text-fill: #b00020;");
+        status.setText("❌ CSV export failed.");
+        ex.printStackTrace();
+    }
+});
+
+
 
 
 table.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSel) -> {
@@ -149,11 +217,11 @@ table.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSe
         form.getColumnConstraints().addAll(col1, col2);
 
         // Button row
-HBox actions = new HBox(10, addBtn, updateBtn, deleteBtn);
+HBox actions = new HBox(10, addBtn, updateBtn, deleteBtn, exportBtn);
         actions.setPadding(new Insets(10, 0, 0, 0));
 
         // Main container
-VBox root = new VBox(10, title, subtitle, form, actions, status, searchField, table);
+VBox root = new VBox(10, title, subtitle, form, actions, status, searchBar, table, countLabel);
         root.setPadding(new Insets(20));
         root.setMaxWidth(520);
 
@@ -219,6 +287,8 @@ VBox root = new VBox(10, title, subtitle, form, actions, status, searchField, ta
         status.setText("✅ Updated student ID " + selected.getId());
 
 masterData.setAll(dao.fetchAllStudents());
+updateCount.run();
+
         table.getSelectionModel().clearSelection();
 
         nameField.clear();
@@ -251,6 +321,8 @@ deleteBtn.setOnAction(evDelete -> {
         status.setText("✅ Deleted student ID " + selected.getId());
 
 masterData.setAll(dao.fetchAllStudents());
+updateCount.run();
+
         table.getSelectionModel().clearSelection();
 
         nameField.clear();
@@ -279,6 +351,8 @@ masterData.setAll(dao.fetchAllStudents());
                 nameField.requestFocus();
 
 masterData.setAll(dao.fetchAllStudents());
+updateCount.run();
+
 
 
             } catch (Exception ex) {
@@ -288,11 +362,22 @@ masterData.setAll(dao.fetchAllStudents());
             }
         });
 
+   
+
+
         Scene scene = new Scene(new StackPane(root), 650, 350);
         stage.setTitle("Student Registry System");
         stage.setScene(scene);
         stage.show();
     }
+private static String csvSafe(String s) {
+    if (s == null) return "";
+    String escaped = s.replace("\"", "\"\"");
+    if (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n")) {
+        return "\"" + escaped + "\"";
+    }
+    return escaped;
+}
 
     public static void main(String[] args) {
         launch(args);
