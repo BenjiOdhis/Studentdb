@@ -110,7 +110,7 @@ public class StudentDAO {
         e.printStackTrace();
     }
 }
-    public void updateStudent(int id, String newName, String newCourse, int newAge) {
+    public boolean updateStudent(int id, String newName, String newCourse, int newAge) {
     String sql = "UPDATE students SET name = ?, course = ?, age = ? WHERE id = ?";
 
     try (Connection conn = getConnection();
@@ -121,38 +121,29 @@ public class StudentDAO {
         ps.setInt(3, newAge);
         ps.setInt(4, id);
 
-        int rows = ps.executeUpdate();
-        if (rows > 0) {
-            System.out.println("✅ Student updated successfully!");
-        } else {
-            System.out.println("No student found with ID: " + id);
-        }
+        return ps.executeUpdate() > 0;
 
     } catch (Exception e) {
-        System.out.println("Error updating student");
         e.printStackTrace();
+        return false;
     }
 }
-    public void deleteStudent(int id) {
+
+public boolean deleteStudent(int id) {
     String sql = "DELETE FROM students WHERE id = ?";
 
     try (Connection conn = getConnection();
          PreparedStatement ps = conn.prepareStatement(sql)) {
 
         ps.setInt(1, id);
-
-        int rows = ps.executeUpdate();
-        if (rows > 0) {
-            System.out.println("✅ Student deleted successfully!");
-        } else {
-            System.out.println("No student found with ID: " + id);
-        }
+        return ps.executeUpdate() > 0;
 
     } catch (Exception e) {
-        System.out.println("Error deleting student");
         e.printStackTrace();
+        return false;
     }
 }
+
 public List<StudentRow> fetchAllStudents() {
     String sql = "SELECT id, name, course, age FROM students ORDER BY id ASC";
     List<StudentRow> list = new ArrayList<>();

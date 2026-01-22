@@ -38,6 +38,18 @@ public class FxApp extends Application {
         Label status = new Label();
         status.setStyle("-fx-text-fill: #333;");
 
+
+               // Button
+        Button addBtn = new Button("Add Student");
+        addBtn.setDefaultButton(true);
+        addBtn.setStyle("-fx-font-weight: bold;");
+
+        Button updateBtn = new Button("Update Selected");
+Button deleteBtn = new Button("Delete Selected");
+
+updateBtn.setDisable(true);
+deleteBtn.setDisable(true);
+
         TableView<StudentRow> table = new TableView<>();
 table.setPrefHeight(200);
 
@@ -56,6 +68,7 @@ ageCol.setCellValueFactory(new PropertyValueFactory<>("age"));
 table.getColumns().addAll(idCol, nameCol, courseCol, ageCol);
 
 table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+ 
 
 
 // Load data
@@ -63,11 +76,27 @@ ObservableList<StudentRow> data =
         FXCollections.observableArrayList(dao.fetchAllStudents());
 table.setItems(data);
 
+table.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSel) -> {
+    if (newSel != null) {
+        nameField.setText(newSel.getName());
+        courseField.setText(newSel.getCourse());
+        ageField.setText(String.valueOf(newSel.getAge()));
 
-        // Button
-        Button addBtn = new Button("Add Student");
-        addBtn.setDefaultButton(true);
-        addBtn.setStyle("-fx-font-weight: bold;");
+        updateBtn.setDisable(false);
+        deleteBtn.setDisable(false);
+
+        status.setStyle("-fx-text-fill: #333;");
+        status.setText("Selected ID: " + newSel.getId());
+    } else {
+        updateBtn.setDisable(true);
+        deleteBtn.setDisable(true);
+    }
+});
+
+
+
+ 
+
 
         // Layout for form
         GridPane form = new GridPane();
@@ -91,7 +120,7 @@ table.setItems(data);
         form.getColumnConstraints().addAll(col1, col2);
 
         // Button row
-        HBox actions = new HBox(10, addBtn);
+HBox actions = new HBox(10, addBtn, updateBtn, deleteBtn);
         actions.setPadding(new Insets(10, 0, 0, 0));
 
         // Main container
@@ -130,6 +159,83 @@ VBox root = new VBox(10, title, subtitle, form, actions, status, table);
                 status.setText("❌ Age must be a valid number.");
                 return;
             }
+
+            updateBtn.setOnAction(evUpdate -> {
+    StudentRow selected = table.getSelectionModel().getSelectedItem();
+    if (selected == null) return;
+
+    String uName = nameField.getText().trim();
+    String uCourse = courseField.getText().trim();
+    String uAgeText = ageField.getText().trim();
+
+    if (uName.isEmpty() || uCourse.isEmpty()) {
+        status.setStyle("-fx-text-fill: #b00020;");
+        status.setText("❌ Name and Course are required.");
+        return;
+    }
+
+    int uAge;
+    try {
+        uAge = Integer.parseInt(uAgeText);
+        if (uAge <= 0 || uAge > 120) throw new NumberFormatException();
+    } catch (NumberFormatException ex) {
+        status.setStyle("-fx-text-fill: #b00020;");
+        status.setText("❌ Age must be 1–120.");
+        return;
+    }
+
+    boolean ok = dao.updateStudent(selected.getId(), uName, uCourse, uAge);
+    if (ok) {
+        status.setStyle("-fx-text-fill: #0a7a0a;");
+        status.setText("✅ Updated student ID " + selected.getId());
+
+        data.setAll(dao.fetchAllStudents());
+        table.getSelectionModel().clearSelection();
+
+        nameField.clear();
+        courseField.clear();
+        ageField.clear();
+        updateBtn.setDisable(true);
+        deleteBtn.setDisable(true);
+    } else {
+        status.setStyle("-fx-text-fill: #b00020;");
+        status.setText("❌ Update failed.");
+    }
+});
+
+deleteBtn.setOnAction(evDelete -> {
+    StudentRow selected = table.getSelectionModel().getSelectedItem();
+    if (selected == null) return;
+
+    Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+    confirm.setTitle("Confirm Delete");
+    confirm.setHeaderText("Delete student ID " + selected.getId() + "?");
+    confirm.setContentText("This action cannot be undone.");
+
+    if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+        return;
+    }
+
+    boolean ok = dao.deleteStudent(selected.getId());
+    if (ok) {
+        status.setStyle("-fx-text-fill: #0a7a0a;");
+        status.setText("✅ Deleted student ID " + selected.getId());
+
+        data.setAll(dao.fetchAllStudents());
+        table.getSelectionModel().clearSelection();
+
+        nameField.clear();
+        courseField.clear();
+        ageField.clear();
+        updateBtn.setDisable(true);
+        deleteBtn.setDisable(true);
+    } else {
+        status.setStyle("-fx-text-fill: #b00020;");
+        status.setText("❌ Delete failed.");
+    }
+});
+
+
 
             // DB insert
             try {
