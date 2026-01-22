@@ -1,0 +1,165 @@
+package app;
+
+import javafx.application.Application;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
+import javafx.collections.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+
+
+public class FxApp extends Application {
+
+    private final StudentDAO dao = new StudentDAO();
+
+    @Override
+    public void start(Stage stage) {
+
+        // Title
+        Label title = new Label("Student Registry System");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
+
+        Label subtitle = new Label("Add Student");
+        subtitle.setStyle("-fx-font-size: 14px; -fx-text-fill: #555;");
+
+        // Inputs
+        TextField nameField = new TextField();
+        nameField.setPromptText("e.g., Benjamin Odhiambo");
+
+        TextField courseField = new TextField();
+        courseField.setPromptText("e.g., BCS");
+
+        TextField ageField = new TextField();
+        ageField.setPromptText("e.g., 21");
+
+        // Status label
+        Label status = new Label();
+        status.setStyle("-fx-text-fill: #333;");
+
+        TableView<StudentRow> table = new TableView<>();
+table.setPrefHeight(200);
+
+TableColumn<StudentRow, Integer> idCol = new TableColumn<>("ID");
+idCol.setCellValueFactory(new PropertyValueFactory<>("id"));
+
+TableColumn<StudentRow, String> nameCol = new TableColumn<>("Name");
+nameCol.setCellValueFactory(new PropertyValueFactory<>("name"));
+
+TableColumn<StudentRow, String> courseCol = new TableColumn<>("Course");
+courseCol.setCellValueFactory(new PropertyValueFactory<>("course"));
+
+TableColumn<StudentRow, Integer> ageCol = new TableColumn<>("Age");
+ageCol.setCellValueFactory(new PropertyValueFactory<>("age"));
+
+table.getColumns().addAll(idCol, nameCol, courseCol, ageCol);
+
+table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+
+// Load data
+ObservableList<StudentRow> data =
+        FXCollections.observableArrayList(dao.fetchAllStudents());
+table.setItems(data);
+
+
+        // Button
+        Button addBtn = new Button("Add Student");
+        addBtn.setDefaultButton(true);
+        addBtn.setStyle("-fx-font-weight: bold;");
+
+        // Layout for form
+        GridPane form = new GridPane();
+        form.setHgap(10);
+        form.setVgap(10);
+
+        form.add(new Label("Name:"), 0, 0);
+        form.add(nameField, 1, 0);
+
+        form.add(new Label("Course:"), 0, 1);
+        form.add(courseField, 1, 1);
+
+        form.add(new Label("Age:"), 0, 2);
+        form.add(ageField, 1, 2);
+
+        // Make textfields stretch
+        ColumnConstraints col1 = new ColumnConstraints();
+        col1.setMinWidth(70);
+        ColumnConstraints col2 = new ColumnConstraints();
+        col2.setHgrow(Priority.ALWAYS);
+        form.getColumnConstraints().addAll(col1, col2);
+
+        // Button row
+        HBox actions = new HBox(10, addBtn);
+        actions.setPadding(new Insets(10, 0, 0, 0));
+
+        // Main container
+VBox root = new VBox(10, title, subtitle, form, actions, status, table);
+        root.setPadding(new Insets(20));
+        root.setMaxWidth(520);
+
+        // Button action
+        addBtn.setOnAction(e -> {
+            String name = nameField.getText().trim();
+            String course = courseField.getText().trim();
+            String ageText = ageField.getText().trim();
+
+            // Validation
+            if (name.isEmpty()) {
+                status.setStyle("-fx-text-fill: #b00020;");
+                status.setText("❌ Name is required.");
+                return;
+            }
+            if (course.isEmpty()) {
+                status.setStyle("-fx-text-fill: #b00020;");
+                status.setText("❌ Course is required.");
+                return;
+            }
+
+            int age;
+            try {
+                age = Integer.parseInt(ageText);
+                if (age <= 0 || age > 120) {
+                    status.setStyle("-fx-text-fill: #b00020;");
+                    status.setText("❌ Age must be between 1 and 120.");
+                    return;
+                }
+            } catch (NumberFormatException ex) {
+                status.setStyle("-fx-text-fill: #b00020;");
+                status.setText("❌ Age must be a valid number.");
+                return;
+            }
+
+            // DB insert
+            try {
+                dao.addStudent(new Student(name, course, age));
+                status.setStyle("-fx-text-fill: #0a7a0a;");
+                status.setText("✅ Student added successfully!");
+
+                // Clear fields after success
+                nameField.clear();
+                courseField.clear();
+                ageField.clear();
+                nameField.requestFocus();
+
+                data.setAll(dao.fetchAllStudents());
+
+
+            } catch (Exception ex) {
+                status.setStyle("-fx-text-fill: #b00020;");
+                status.setText("❌ Failed to add student. Check DB connection.");
+                ex.printStackTrace();
+            }
+        });
+
+        Scene scene = new Scene(new StackPane(root), 650, 350);
+        stage.setTitle("Student Registry System");
+        stage.setScene(scene);
+        stage.show();
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}

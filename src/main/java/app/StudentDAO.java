@@ -1,20 +1,30 @@
 package app;
 import java.sql.*;
 import java.util.Properties;
-import java.io.FileInputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+
 
 
 public class StudentDAO {
-    private static Connection getConnection()throws Exception{
-        Properties props = new Properties();
-        FileInputStream fis = new FileInputStream("db.properties");
-        props.load(fis);
-     String URL = props.getProperty("db.url");
-     String USER = props.getProperty("db.user");
-     String PASSWORD = props.getProperty("db.password");
+    private static Connection getConnection() throws Exception {
+    Properties props = new Properties();
 
-     return DriverManager.getConnection(URL, USER, PASSWORD);
+    try (var in = StudentDAO.class.getClassLoader().getResourceAsStream("db.properties")) {
+        if (in == null) {
+            throw new RuntimeException("db.properties not found in src/main/resources");
+        }
+        props.load(in);
     }
+
+    String URL = props.getProperty("db.url");
+    String USER = props.getProperty("db.user");
+    String PASSWORD = props.getProperty("db.password");
+
+    return DriverManager.getConnection(URL, USER, PASSWORD);
+}
+
     public void addStudent(Student student){
         String sql = "INSERT INTO students(name, course, age) VALUES(?, ?, ?)";
         try{
@@ -142,6 +152,28 @@ public class StudentDAO {
         System.out.println("Error deleting student");
         e.printStackTrace();
     }
+}
+public List<StudentRow> fetchAllStudents() {
+    String sql = "SELECT id, name, course, age FROM students ORDER BY id ASC";
+    List<StudentRow> list = new ArrayList<>();
+
+    try (Connection conn = getConnection();
+         PreparedStatement ps = conn.prepareStatement(sql);
+         ResultSet rs = ps.executeQuery()) {
+
+        while (rs.next()) {
+            list.add(new StudentRow(
+                    rs.getInt("id"),
+                    rs.getString("name"),
+                    rs.getString("course"),
+                    rs.getInt("age")
+            ));
+        }
+
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+    return list;
 }
 
 }

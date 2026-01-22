@@ -1,0 +1,6 @@
+app\FxApp.class
+app\Student.class
+app\StudentDAO.class
+app\Main.class
+app\DaoTest.class
+app\StudentRow.class
