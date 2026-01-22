@@ -8,6 +8,9 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import javafx.collections.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+
 
 
 public class FxApp extends Application {
@@ -37,6 +40,10 @@ public class FxApp extends Application {
         // Status label
         Label status = new Label();
         status.setStyle("-fx-text-fill: #333;");
+
+        TextField searchField = new TextField();
+searchField.setPromptText("Search by name or course...");
+
 
 
                // Button
@@ -72,9 +79,31 @@ table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
 
 // Load data
-ObservableList<StudentRow> data =
+ObservableList<StudentRow> masterData =
         FXCollections.observableArrayList(dao.fetchAllStudents());
-table.setItems(data);
+
+FilteredList<StudentRow> filteredData =
+        new FilteredList<>(masterData, p -> true);
+
+searchField.textProperty().addListener((obs, oldVal, newVal) -> {
+    String filter = newVal.toLowerCase().trim();
+
+    filteredData.setPredicate(student -> {
+        if (filter.isEmpty()) return true;
+
+        return student.getName().toLowerCase().contains(filter)
+            || student.getCourse().toLowerCase().contains(filter);
+    });
+});
+
+searchField.setMaxWidth(Double.MAX_VALUE);
+
+
+SortedList<StudentRow> sortedData = new SortedList<>(filteredData);
+sortedData.comparatorProperty().bind(table.comparatorProperty());
+
+table.setItems(sortedData);
+
 
 table.getSelectionModel().selectedItemProperty().addListener((obs, oldSel, newSel) -> {
     if (newSel != null) {
@@ -124,7 +153,7 @@ HBox actions = new HBox(10, addBtn, updateBtn, deleteBtn);
         actions.setPadding(new Insets(10, 0, 0, 0));
 
         // Main container
-VBox root = new VBox(10, title, subtitle, form, actions, status, table);
+VBox root = new VBox(10, title, subtitle, form, actions, status, searchField, table);
         root.setPadding(new Insets(20));
         root.setMaxWidth(520);
 
@@ -189,7 +218,7 @@ VBox root = new VBox(10, title, subtitle, form, actions, status, table);
         status.setStyle("-fx-text-fill: #0a7a0a;");
         status.setText("✅ Updated student ID " + selected.getId());
 
-        data.setAll(dao.fetchAllStudents());
+masterData.setAll(dao.fetchAllStudents());
         table.getSelectionModel().clearSelection();
 
         nameField.clear();
@@ -221,7 +250,7 @@ deleteBtn.setOnAction(evDelete -> {
         status.setStyle("-fx-text-fill: #0a7a0a;");
         status.setText("✅ Deleted student ID " + selected.getId());
 
-        data.setAll(dao.fetchAllStudents());
+masterData.setAll(dao.fetchAllStudents());
         table.getSelectionModel().clearSelection();
 
         nameField.clear();
@@ -249,7 +278,7 @@ deleteBtn.setOnAction(evDelete -> {
                 ageField.clear();
                 nameField.requestFocus();
 
-                data.setAll(dao.fetchAllStudents());
+masterData.setAll(dao.fetchAllStudents());
 
 
             } catch (Exception ex) {
